@@ -221,12 +221,8 @@ export class AgentRouterClient {
             } else {
               // Format OpenAI Chat Completions (/v1/chat/completions)
               const delta = parsed.choices?.[0]?.delta;
-              if (delta) {
-                if (delta.content) {
-                  pushQueue({ chunk: delta.content });
-                } else if (delta.reasoning_content) {
-                  pushQueue({ chunk: delta.reasoning_content });
-                }
+              if (delta && delta.content) {
+                pushQueue({ chunk: delta.content });
               }
             }
           } catch {
