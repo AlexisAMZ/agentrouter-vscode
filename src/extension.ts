@@ -1,6 +1,7 @@
 import * as vscode from "vscode";
 import { AgentRouterClient } from "./api/client";
 import { StatusBarManager } from "./ui/statusBar";
+import { AgentRouterDashboardProvider } from "./ui/dashboardView";
 import type { SupportedModel } from "./types";
 
 const SECRET_KEY_NAME = "agentrouter.apiKey";
@@ -14,6 +15,33 @@ export async function activate(context: vscode.ExtensionContext) {
   // Default model from settings
   const config = vscode.workspace.getConfiguration("agentrouter");
   let activeModel = config.get<SupportedModel>("defaultModel", "gpt-6-astra");
+
+  // Dashboard Webview Provider (Sidebar Control Center)
+  const dashboardProvider = new AgentRouterDashboardProvider(
+    context.extensionUri,
+    client,
+    () => activeModel,
+    async (newModel) => {
+      activeModel = newModel;
+      statusBar.setModel(newModel);
+      await config.update("defaultModel", newModel, vscode.ConfigurationTarget.Global);
+    },
+    async () => await context.secrets.get(SECRET_KEY_NAME),
+    async (key) => {
+      if (key) {
+        await context.secrets.store(SECRET_KEY_NAME, key);
+      } else {
+        await context.secrets.delete(SECRET_KEY_NAME);
+      }
+    }
+  );
+
+  context.subscriptions.push(
+    vscode.window.registerWebviewViewProvider(
+      AgentRouterDashboardProvider.viewType,
+      dashboardProvider
+    )
+  );
 
   // Status Bar Manager
   const statusBar = new StatusBarManager(client, async (newModel) => {

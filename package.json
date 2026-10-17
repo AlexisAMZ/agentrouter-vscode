@@ -4,6 +4,11 @@
   "description": "Utilise les modèles AgentRouter (GPT-6 Astra, Claude Opus 5, DeepSeek V4) directement dans l'IDE sans proxy externe.",
   "version": "1.0.0",
   "publisher": "alexisamz",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/alexisamz/agentrouter-vscode.git"
+  },
+  "homepage": "https://github.com/alexisamz/agentrouter-vscode",
   "engines": {
     "vscode": "^1.93.0"
   },
@@ -35,6 +40,24 @@
         "title": "AgentRouter : Choisir le modèle actif"
       }
     ],
+    "viewsContainers": {
+      "activitybar": [
+        {
+          "id": "agentrouter-sidebar",
+          "title": "AgentRouter",
+          "icon": "media/icon.svg"
+        }
+      ]
+    },
+    "views": {
+      "agentrouter-sidebar": [
+        {
+          "type": "webview",
+          "id": "agentrouter.dashboard",
+          "name": "Control Center"
+        }
+      ]
+    },
     "configuration": {
       "title": "AgentRouter",
       "properties": {
