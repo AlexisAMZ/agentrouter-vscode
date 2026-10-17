@@ -101,10 +101,8 @@ export class AgentRouterClient {
     if (payload.temperature !== undefined) res.temperature = payload.temperature;
     if (payload.top_p !== undefined) res.top_p = payload.top_p;
 
-    const maxTokens = payload.max_output_tokens ?? payload.max_tokens;
-    if (maxTokens !== undefined) {
-      res.max_output_tokens = Math.max(16, maxTokens);
-    }
+    const maxTokens = payload.max_output_tokens ?? payload.max_tokens ?? 4096;
+    res.max_output_tokens = Math.max(16, maxTokens);
 
     return res;
   }
@@ -197,7 +195,16 @@ export class AgentRouterClient {
             if (parsed.object === "billing.summary") continue;
 
             if (isResponsesApi) {
-              if (parsed.output) {
+              // Format OpenAI Responses API (/v1/responses)
+              if (parsed.type === "response.output_text.delta" && typeof parsed.delta === "string") {
+                pushQueue({ chunk: parsed.delta });
+              } else if (typeof parsed.delta === "string") {
+                pushQueue({ chunk: parsed.delta });
+              } else if (parsed.delta?.content) {
+                pushQueue({ chunk: parsed.delta.content });
+              } else if (parsed.delta?.value) {
+                pushQueue({ chunk: parsed.delta.value });
+              } else if (parsed.output) {
                 for (const out of parsed.output) {
                   if (out.type === "message" && Array.isArray(out.content)) {
                     for (const c of out.content) {
@@ -206,15 +213,24 @@ export class AgentRouterClient {
                   }
                 }
               }
-              if (parsed.delta?.content) {
-                pushQueue({ chunk: parsed.delta.content });
+
+              if (parsed.type === "response.done" || parsed.type === "response.completed") {
+                pushQueue({ done: true });
+                return;
               }
             } else {
-              const text = parsed.choices?.[0]?.delta?.content;
-              if (text) pushQueue({ chunk: text });
+              // Format OpenAI Chat Completions (/v1/chat/completions)
+              const delta = parsed.choices?.[0]?.delta;
+              if (delta) {
+                if (delta.content) {
+                  pushQueue({ chunk: delta.content });
+                } else if (delta.reasoning_content) {
+                  pushQueue({ chunk: delta.reasoning_content });
+                }
+              }
             }
           } catch {
-            // Ignore parse errors on incomplete frames
+            // Ignore parse errors sur frames incomplètes
           }
         }
       });
