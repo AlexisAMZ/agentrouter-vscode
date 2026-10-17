@@ -40,7 +40,6 @@ export class AgentRouterDashboardProvider implements vscode.WebviewViewProvider 
         case "changeModel": {
           await this.setActiveModel(data.model);
           this.postMessage({ type: "modelChanged", model: data.model });
-          vscode.window.showInformationMessage(`AgentRouter : Modèle basculé sur ${data.model}`);
           break;
         }
         case "checkAllQuotas": {
@@ -67,22 +66,11 @@ export class AgentRouterDashboardProvider implements vscode.WebviewViewProvider 
         case "saveApiKey": {
           await this.setApiKey(data.apiKey);
           this.postMessage({ type: "apiKeySaved" });
-          vscode.window.showInformationMessage("Clé API AgentRouter mise à jour.");
-          break;
-        }
-        case "toggleFallback": {
-          const config = vscode.workspace.getConfiguration("agentrouter");
-          const current = config.get<boolean>("autoFallback", true);
-          await config.update("autoFallback", !current, vscode.ConfigurationTarget.Global);
-          this.postMessage({ type: "fallbackChanged", autoFallback: !current });
-          vscode.window.showInformationMessage(
-            `AgentRouter : Auto-fallback ${!current ? "activé" : "désactivé"}`
-          );
+          vscode.window.showInformationMessage("Clé API AgentRouter enregistrée.");
           break;
         }
         case "copyToClipboard": {
           await vscode.env.clipboard.writeText(data.text);
-          vscode.window.showInformationMessage("Copié dans le presse-papiers.");
           break;
         }
         case "insertCode": {
@@ -167,7 +155,6 @@ export class AgentRouterDashboardProvider implements vscode.WebviewViewProvider 
         editBuilder.insert(editor.selection.active, code);
       }
     });
-    vscode.window.showInformationMessage("Code inséré dans le fichier actif.");
   }
 
   private async handleChatMessage(messages: ChatMessage[], model: SupportedModel, includeActiveFile: boolean) {
@@ -178,7 +165,6 @@ export class AgentRouterDashboardProvider implements vscode.WebviewViewProvider 
     const enrichedMessages: ChatMessage[] = [];
     const editor = vscode.window.activeTextEditor;
 
-    // Injection automatique du contexte de l'éditeur (comme Claude Code / Copilot)
     if (includeActiveFile && editor && editor.document && !editor.document.isUntitled) {
       const doc = editor.document;
       const relativePath = vscode.workspace.asRelativePath(doc.uri);
@@ -196,25 +182,25 @@ export class AgentRouterDashboardProvider implements vscode.WebviewViewProvider 
         .filter((p) => !p.startsWith(".") && !p.includes("git/") && !p.includes("node_modules/"))
         .slice(0, 10);
 
-      const systemPrompt = `Tu es l'assistant de code d'Alexis AMZ dans son IDE (AgentRouter AI).
+      const systemPrompt = `Tu es l'assistant de code d'Alexis AMZ dans son IDE (AgentRouter).
 Tu as accès en temps réel au fichier ouvert et à l'état de l'éditeur.
 
-CONTEXTE ACTIF DE L'ÉDITEUR :
-- Projet / Workspace : ${workspaceName}
-- Fichier actuellement affiché : ${relativePath} (${doc.lineCount} lignes, langage: ${doc.languageId})
-- Ligne du curseur : ${cursorLine}
-${selection.trim().length > 0 ? `- Sélection de code active :\n\`\`\`${doc.languageId}\n${selection}\n\`\`\`\n` : ""}
-- Onglets ouverts dans l'IDE : ${openTabs.join(", ")}
+CONTEXTE ACTIF :
+- Projet : ${workspaceName}
+- Fichier affiché : ${relativePath} (${doc.lineCount} lignes, langage: ${doc.languageId})
+- Ligne curseur : ${cursorLine}
+${selection.trim().length > 0 ? `- Sélection active :\n\`\`\`${doc.languageId}\n${selection}\n\`\`\`\n` : ""}
+- Onglets ouverts : ${openTabs.join(", ")}
 
-CONTENU INTÉGRAL DU FICHIER EN COURS DE LECTURE (${relativePath}) :
+CONTENU DU FICHIER EN COURS (${relativePath}) :
 \`\`\`${doc.languageId}
 ${fileContent}
 \`\`\`
 
 DIRECTIVES :
-1. Analyse directement le code ci-dessus pour répondre aux questions d'Alexis.
-2. Réponds en français avec concision et précision.
-3. Rédige tout code dans des blocs markdown syntaxés pour permettre une insertion directe.`;
+1. Réponds directement, factuellement et sans verbiage inutile en français.
+2. Pas de monologue de réflexion interne, va droit à la réponse.
+3. Rédige le code dans des blocs markdown avec le langage approprié.`;
 
       enrichedMessages.push({ role: "system", content: systemPrompt });
     }
@@ -239,7 +225,7 @@ DIRECTIVES :
     } catch (err: any) {
       this.postMessage({
         type: "streamError",
-        error: err.message || "Erreur lors de la communication avec AgentRouter",
+        error: err.message || "Erreur de communication",
       });
     } finally {
       this.abortController = undefined;
@@ -256,33 +242,33 @@ DIRECTIVES :
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>AgentRouter Assistant</title>
+  <title>AgentRouter</title>
   <style>
     :root {
-      --ar-bg: var(--vscode-sideBar-background, #0c0e14);
-      --ar-surface: rgba(255, 255, 255, 0.04);
-      --ar-surface-hover: rgba(255, 255, 255, 0.07);
-      --ar-border: var(--vscode-sideBar-border, rgba(255, 255, 255, 0.08));
-      --ar-accent: #9146ff;
-      --ar-accent-gradient: linear-gradient(135deg, #9146ff 0%, #38bdf8 100%);
-      --ar-accent-glow: 0 4px 16px rgba(145, 70, 255, 0.35);
-      --ar-success: #10b981;
-      --ar-warning: #f59e0b;
-      --ar-danger: #ef4444;
-      --ar-text: var(--vscode-foreground, #f0f6fc);
-      --ar-text-muted: var(--vscode-descriptionForeground, #94a3b8);
-      --font-body: var(--vscode-font-family, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif);
-      --font-mono: var(--vscode-editor-font-family, ui-monospace, SFMono-Regular, "Geist Mono", Menlo, Consolas, monospace);
+      --bg: var(--vscode-sideBar-background);
+      --fg: var(--vscode-sideBar-foreground, var(--vscode-foreground));
+      --fg-subtle: var(--vscode-descriptionForeground, #8b949e);
+      --border: var(--vscode-sideBar-border, var(--vscode-panel-border, rgba(255, 255, 255, 0.08)));
+      --input-bg: var(--vscode-input-background, #1e1e1e);
+      --input-fg: var(--vscode-input-foreground, #cccccc);
+      --input-border: var(--vscode-input-border, transparent);
+      --focus-border: var(--vscode-focusBorder, #007fd4);
+      --editor-bg: var(--vscode-editor-background, #1e1e1e);
+      --hover-bg: var(--vscode-toolbar-hoverBackground, rgba(255, 255, 255, 0.08));
+      --btn-bg: var(--vscode-button-background, #0e639c);
+      --btn-fg: var(--vscode-button-foreground, #ffffff);
+      --font-body: var(--vscode-font-family, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif);
+      --font-mono: var(--vscode-editor-font-family, "SF Mono", Menlo, Consolas, monospace);
     }
 
     * { box-sizing: border-box; margin: 0; padding: 0; }
 
     body {
       font-family: var(--font-body);
-      color: var(--ar-text);
-      background-color: var(--ar-bg);
-      font-size: 12.5px;
-      line-height: 1.5;
+      color: var(--fg);
+      background-color: var(--bg);
+      font-size: 13px;
+      line-height: 1.45;
       display: flex;
       flex-direction: column;
       height: 100vh;
@@ -290,500 +276,462 @@ DIRECTIVES :
       -webkit-font-smoothing: antialiased;
     }
 
-    /* En-tête principal */
-    .header {
-      padding: 10px 12px;
-      border-bottom: 1px solid var(--ar-border);
-      background: var(--ar-bg);
-      flex-shrink: 0;
-      display: flex;
-      flex-direction: column;
-      gap: 8px;
-    }
-
-    .header-top {
+    /* En-tête sobre 34px façon VS Code natif */
+    .toolbar {
+      height: 35px;
+      padding: 0 10px;
+      border-bottom: 1px solid var(--border);
       display: flex;
       align-items: center;
       justify-content: space-between;
+      gap: 6px;
+      flex-shrink: 0;
+      background: var(--bg);
     }
 
-    .brand {
+    .model-select {
+      background: transparent;
+      border: 1px solid transparent;
+      color: var(--fg);
+      font-family: inherit;
+      font-size: 11.5px;
+      font-weight: 600;
+      padding: 3px 6px;
+      border-radius: 4px;
+      outline: none;
+      cursor: pointer;
+      max-width: 170px;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      overflow: hidden;
+    }
+
+    .model-select:hover, .model-select:focus {
+      background: var(--hover-bg);
+      border-color: var(--border);
+    }
+
+    .toolbar-actions {
       display: flex;
       align-items: center;
-      gap: 8px;
+      gap: 2px;
     }
 
-    .logo {
-      width: 24px;
-      height: 24px;
-      border-radius: 7px;
-      background: var(--ar-accent-gradient);
+    .tool-btn {
+      width: 26px;
+      height: 26px;
+      border-radius: 4px;
+      border: none;
+      background: transparent;
+      color: var(--fg-subtle);
       display: flex;
       align-items: center;
       justify-content: center;
-      font-weight: 800;
-      color: #fff;
-      font-size: 11px;
-      box-shadow: var(--ar-accent-glow);
-    }
-
-    .brand-title {
-      font-weight: 700;
-      font-size: 13px;
-      letter-spacing: -0.01em;
-    }
-
-    .header-actions {
-      display: flex;
-      align-items: center;
-      gap: 4px;
-    }
-
-    .action-btn {
-      background: var(--ar-surface);
-      border: 1px solid var(--ar-border);
-      color: var(--ar-text-muted);
       cursor: pointer;
-      padding: 4px 7px;
-      border-radius: 6px;
-      font-size: 11px;
-      font-weight: 600;
-      display: inline-flex;
-      align-items: center;
-      gap: 4px;
-      transition: all 0.15s ease;
+      transition: background 0.1s ease, color 0.1s ease;
     }
 
-    .action-btn:hover {
-      background: var(--ar-surface-hover);
-      color: var(--ar-text);
-      border-color: rgba(255, 255, 255, 0.16);
+    .tool-btn:hover {
+      background: var(--hover-bg);
+      color: var(--fg);
     }
 
-    .model-selector {
-      width: 100%;
-      padding: 6px 8px;
-      background: rgba(0, 0, 0, 0.3);
-      border: 1px solid var(--ar-border);
-      border-radius: 6px;
-      color: var(--ar-text);
-      font-size: 11.5px;
-      font-weight: 500;
-      outline: none;
-      cursor: pointer;
+    .tool-btn svg {
+      width: 14px;
+      height: 14px;
+      fill: none;
+      stroke: currentColor;
+      stroke-width: 1.6;
+      stroke-linecap: round;
+      stroke-linejoin: round;
     }
 
-    .model-selector:focus {
-      border-color: var(--ar-accent);
-    }
-
-    /* Bandeau d'état du contexte actif (Live File Peek) */
-    .context-bar {
-      padding: 6px 12px;
-      background: rgba(145, 70, 255, 0.08);
-      border-bottom: 1px solid rgba(145, 70, 255, 0.2);
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      font-size: 11px;
-      color: #c4b5fd;
-      flex-shrink: 0;
-    }
-
-    .context-info {
-      display: flex;
-      align-items: center;
-      gap: 6px;
-      overflow: hidden;
-      white-space: nowrap;
-      text-overflow: ellipsis;
-    }
-
-    .context-dot {
-      width: 6px;
-      height: 6px;
-      border-radius: 50%;
-      background: #10b981;
-      box-shadow: 0 0 6px #10b981;
-      flex-shrink: 0;
-    }
-
-    .toggle-chip {
-      background: rgba(255, 255, 255, 0.08);
-      border: none;
-      color: #e2e8f0;
-      font-size: 10px;
-      padding: 2px 6px;
-      border-radius: 4px;
-      cursor: pointer;
-    }
-
-    .toggle-chip:hover {
-      background: rgba(255, 255, 255, 0.15);
-    }
-
-    /* Tiroir déroulant des quotas */
-    .pools-panel {
-      background: rgba(0, 0, 0, 0.25);
-      border-bottom: 1px solid var(--ar-border);
-      padding: 10px 12px;
+    /* Tiroir compact d'état */
+    .status-drawer {
+      border-bottom: 1px solid var(--border);
+      background: rgba(0, 0, 0, 0.15);
+      padding: 8px 12px;
       font-size: 11px;
       display: none;
       flex-shrink: 0;
     }
 
-    .pool-row {
+    .drawer-row {
       display: flex;
       align-items: center;
       justify-content: space-between;
-      padding: 4px 0;
+      padding: 3px 0;
+      color: var(--fg-subtle);
     }
 
-    .pool-badge {
-      font-size: 9.5px;
-      padding: 2px 6px;
-      border-radius: 4px;
+    .drawer-tag {
+      font-size: 10px;
       font-weight: 600;
+      padding: 1px 5px;
+      border-radius: 3px;
     }
 
-    .badge-ok { background: rgba(16, 185, 129, 0.15); color: #34d399; }
-    .badge-warn { background: rgba(245, 158, 11, 0.15); color: #fbbf24; }
-    .badge-err { background: rgba(239, 68, 68, 0.15); color: #f87171; }
+    .tag-ok { color: #4ade80; }
+    .tag-warn { color: #facc15; }
 
-    /* Zone de discussion */
-    .chat-view {
+    /* Zone des messages de discussion */
+    .message-stream {
       flex: 1;
       overflow-y: auto;
-      padding: 12px;
+      padding: 12px 10px;
       display: flex;
       flex-direction: column;
-      gap: 12px;
+      gap: 14px;
     }
 
-    .welcome-card {
-      background: var(--ar-surface);
-      border: 1px solid var(--ar-border);
-      border-radius: 10px;
-      padding: 16px 14px;
-      text-align: center;
+    .empty-state {
       margin: auto 0;
+      text-align: center;
+      padding: 16px 8px;
     }
 
-    .welcome-title {
-      font-size: 13.5px;
-      font-weight: 700;
-      margin-bottom: 6px;
+    .empty-title {
+      font-size: 13px;
+      font-weight: 600;
+      margin-bottom: 4px;
     }
 
-    .welcome-desc {
+    .empty-sub {
       font-size: 11.5px;
-      color: var(--ar-text-muted);
+      color: var(--fg-subtle);
       margin-bottom: 14px;
+      line-height: 1.4;
     }
 
-    .prompt-suggestions {
+    .suggestions {
       display: flex;
       flex-direction: column;
       gap: 6px;
       text-align: left;
     }
 
-    .suggestion-btn {
-      background: rgba(255, 255, 255, 0.03);
-      border: 1px solid var(--ar-border);
-      border-radius: 7px;
-      padding: 8px 10px;
+    .suggestion-item {
+      padding: 7px 10px;
+      background: var(--hover-bg);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      color: var(--fg);
       font-size: 11.5px;
-      color: var(--ar-text);
       cursor: pointer;
       display: flex;
       align-items: center;
-      gap: 8px;
-      transition: all 0.15s ease;
+      justify-content: space-between;
+      transition: border-color 0.1s ease;
     }
 
-    .suggestion-btn:hover {
-      background: rgba(145, 70, 255, 0.12);
-      border-color: rgba(145, 70, 255, 0.35);
-      transform: translateX(2px);
+    .suggestion-item:hover {
+      border-color: var(--focus-border);
     }
 
-    .message-container {
+    .msg-block {
       display: flex;
       flex-direction: column;
       gap: 4px;
     }
 
-    .message-container.user {
-      align-items: flex-end;
+    .msg-header {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--fg-subtle);
     }
 
-    .message-container.assistant {
-      align-items: flex-start;
+    .user-pill {
+      color: var(--fg);
     }
 
-    .bubble {
-      max-width: 95%;
-      border-radius: 10px;
-      padding: 9px 12px;
-      font-size: 12px;
-      line-height: 1.55;
+    .msg-content {
+      font-size: 12.5px;
+      line-height: 1.5;
+      color: var(--fg);
       word-break: break-word;
     }
 
-    .user .bubble {
-      background: var(--ar-accent-gradient);
-      color: #ffffff;
-      border-bottom-right-radius: 2px;
-      box-shadow: 0 2px 8px rgba(145, 70, 255, 0.25);
+    .user-msg .msg-content {
+      background: var(--hover-bg);
+      padding: 8px 10px;
+      border-radius: 6px;
     }
 
-    .assistant .bubble {
-      background: var(--ar-surface);
-      border: 1px solid var(--ar-border);
-      color: var(--ar-text);
-      border-bottom-left-radius: 2px;
-      width: 100%;
-    }
-
-    .active-file-tag {
+    .file-ref {
       font-size: 10px;
-      color: #c4b5fd;
-      background: rgba(145, 70, 255, 0.12);
-      border: 1px solid rgba(145, 70, 255, 0.25);
-      padding: 2px 6px;
-      border-radius: 4px;
-      margin-bottom: 4px;
+      color: var(--fg-subtle);
+      background: rgba(255, 255, 255, 0.05);
+      padding: 1px 5px;
+      border-radius: 3px;
+      margin-top: 3px;
       display: inline-block;
     }
 
-    /* Blocs de code dans les réponses */
-    .code-wrapper {
+    /* Blocs de code sobres */
+    .code-container {
       margin: 8px 0;
-      background: #090a0f;
-      border: 1px solid rgba(255, 255, 255, 0.1);
-      border-radius: 8px;
+      border: 1px solid var(--border);
+      border-radius: 6px;
       overflow: hidden;
+      background: var(--editor-bg);
     }
 
-    .code-header {
+    .code-top {
+      height: 26px;
+      padding: 0 8px;
+      background: rgba(255, 255, 255, 0.03);
+      border-bottom: 1px solid var(--border);
       display: flex;
       align-items: center;
       justify-content: space-between;
-      padding: 5px 10px;
-      background: rgba(255, 255, 255, 0.04);
-      border-bottom: 1px solid rgba(255, 255, 255, 0.06);
       font-size: 10.5px;
-      color: var(--ar-text-muted);
+      color: var(--fg-subtle);
     }
 
-    .code-actions {
+    .code-btns {
       display: flex;
-      gap: 6px;
+      gap: 4px;
     }
 
-    .code-action-btn {
+    .code-btn {
       background: transparent;
       border: none;
-      color: #a78bfa;
+      color: var(--fg-subtle);
       font-size: 10.5px;
       cursor: pointer;
       padding: 2px 4px;
-      border-radius: 4px;
+      border-radius: 3px;
     }
 
-    .code-action-btn:hover {
-      background: rgba(167, 139, 250, 0.15);
-      color: #fff;
+    .code-btn:hover {
+      background: var(--hover-bg);
+      color: var(--fg);
     }
 
     pre code {
       display: block;
-      padding: 10px;
+      padding: 8px 10px;
       font-family: var(--font-mono);
-      font-size: 11px;
-      line-height: 1.5;
+      font-size: 11.5px;
+      line-height: 1.45;
       overflow-x: auto;
-      color: #e2e8f0;
+      color: var(--fg);
     }
 
-    /* Indicateur de chargement (typing dots) */
-    .typing-indicator {
-      display: inline-flex;
-      align-items: center;
-      gap: 4px;
-      padding: 4px 0;
+    /* Curseur clignotant de frappe */
+    .cursor-blink {
+      display: inline-block;
+      width: 6px;
+      height: 13px;
+      vertical-align: middle;
+      background: var(--fg);
+      margin-left: 2px;
+      animation: blink 1s step-start infinite;
     }
 
-    .typing-dot {
-      width: 5px;
-      height: 5px;
-      border-radius: 50%;
-      background: var(--ar-accent);
-      animation: pulse 1.4s infinite ease-in-out both;
-    }
+    @keyframes blink { 50% { opacity: 0; } }
 
-    .typing-dot:nth-child(1) { animation-delay: -0.32s; }
-    .typing-dot:nth-child(2) { animation-delay: -0.16s; }
-
-    @keyframes pulse {
-      0%, 80%, 100% { transform: scale(0.6); opacity: 0.4; }
-      40% { transform: scale(1.1); opacity: 1; }
-    }
-
-    /* Barre de saisie inférieure */
-    .footer {
-      padding: 10px 12px 14px 12px;
-      background: var(--ar-bg);
-      border-top: 1px solid var(--ar-border);
+    /* Zone de saisie ancrée en bas */
+    .input-dock {
+      padding: 8px 10px 10px 10px;
+      border-top: 1px solid var(--border);
+      background: var(--bg);
       flex-shrink: 0;
       display: flex;
       flex-direction: column;
-      gap: 8px;
+      gap: 6px;
     }
 
-    .input-box {
+    .context-pill {
+      display: inline-flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      font-size: 11px;
+      color: var(--fg-subtle);
+      background: var(--hover-bg);
+      padding: 3px 8px;
+      border-radius: 4px;
+      max-width: 100%;
+    }
+
+    .context-left {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      overflow: hidden;
+      white-space: nowrap;
+      text-overflow: ellipsis;
+    }
+
+    .active-dot {
+      width: 5px;
+      height: 5px;
+      border-radius: 50%;
+      background: #4ade80;
+      flex-shrink: 0;
+    }
+
+    .context-toggle-btn {
+      background: transparent;
+      border: none;
+      color: var(--fg-subtle);
+      cursor: pointer;
+      font-size: 10px;
+      padding: 0 2px;
+    }
+
+    .context-toggle-btn:hover {
+      color: var(--fg);
+    }
+
+    .input-wrapper {
       position: relative;
       display: flex;
       align-items: flex-end;
-      background: rgba(0, 0, 0, 0.35);
-      border: 1px solid var(--ar-border);
-      border-radius: 10px;
-      padding: 6px 8px;
-      transition: border-color 0.15s ease, box-shadow 0.15s ease;
+      background: var(--input-bg);
+      border: 1px solid var(--input-border);
+      border-radius: 6px;
+      padding: 5px 6px;
     }
 
-    .input-box:focus-within {
-      border-color: var(--ar-accent);
-      box-shadow: 0 0 0 2px rgba(145, 70, 255, 0.2);
+    .input-wrapper:focus-within {
+      border-color: var(--focus-border);
     }
 
-    textarea.chat-textarea {
+    textarea.prompt-box {
       width: 100%;
       background: transparent;
       border: none;
       outline: none;
-      color: var(--ar-text);
+      color: var(--input-fg);
       font-family: inherit;
       font-size: 12.5px;
-      line-height: 1.45;
+      line-height: 1.4;
       resize: none;
-      max-height: 140px;
-      padding: 2px 4px;
+      max-height: 120px;
+      padding: 2px;
     }
 
-    .send-button {
-      width: 28px;
-      height: 28px;
-      border-radius: 7px;
-      background: var(--ar-accent-gradient);
-      color: #fff;
+    .send-icon-btn {
+      width: 24px;
+      height: 24px;
+      border-radius: 4px;
+      background: transparent;
       border: none;
+      color: var(--fg-subtle);
       display: flex;
       align-items: center;
       justify-content: center;
       cursor: pointer;
       flex-shrink: 0;
-      margin-left: 6px;
-      transition: transform 0.15s ease, opacity 0.15s ease;
     }
 
-    .send-button:hover:not(:disabled) {
-      transform: scale(1.05);
+    .send-icon-btn:hover:not(:disabled) {
+      color: var(--fg);
+      background: var(--hover-bg);
     }
 
-    .send-button:disabled {
-      opacity: 0.45;
+    .send-icon-btn:disabled {
+      opacity: 0.3;
       cursor: not-allowed;
     }
 
-    .stop-button {
-      background: var(--ar-danger) !important;
+    .send-icon-btn svg {
+      width: 13px;
+      height: 13px;
+      fill: none;
+      stroke: currentColor;
+      stroke-width: 1.8;
+      stroke-linecap: round;
+      stroke-linejoin: round;
     }
   </style>
 </head>
 <body>
-  <!-- Header -->
-  <div class="header">
-    <div class="header-top">
-      <div class="brand">
-        <div class="logo">AR</div>
-        <div class="brand-title">AgentRouter</div>
-      </div>
-      <div class="header-actions">
-        <button class="action-btn" id="btnTogglePools" title="Santé des Pools">⚡ Pools</button>
-        <button class="action-btn" id="btnCheckIn" title="Bonus Quotidien (+25 $)">🎁 +25$</button>
-        <button class="action-btn" id="btnClear" title="Réinitialiser la discussion">🧹</button>
-      </div>
-    </div>
-    <select class="model-selector" id="modelSelect">
-      <option value="gpt-6-astra">GPT 6 Astra (OpenAI Responses)</option>
+  <!-- Barre d'outils supérieure épurée -->
+  <div class="toolbar">
+    <select class="model-select" id="modelSelect">
+      <option value="gpt-6-astra">GPT 6 Astra</option>
       <option value="claude-opus-5">Claude Opus 5</option>
       <option value="claude-opus-4-8">Claude Opus 4.8</option>
       <option value="deepseek-v4-flash">DeepSeek V4 Flash</option>
       <option value="gpt-5.6-sol">GPT 5.6 Sol</option>
       <option value="glm-5.3">GLM 5.3</option>
     </select>
-  </div>
-
-  <!-- Bandeau Live Context -->
-  <div class="context-bar" id="contextBar" style="display: none;">
-    <div class="context-info">
-      <div class="context-dot"></div>
-      <span id="contextLabel">Fichier actif : Aucun</span>
+    <div class="toolbar-actions">
+      <button class="tool-btn" id="btnToggleDrawer" title="Statut & Quotas">
+        <svg viewBox="0 0 24 24"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></svg>
+      </button>
+      <button class="tool-btn" id="btnCheckIn" title="Bonus Quotidien (+25 $)">
+        <svg viewBox="0 0 24 24"><polyline points="20 12 20 22 4 22 4 12"/><rect x="2" y="7" width="20" height="5"/><line x1="12" y1="22" x2="12" y2="7"/></svg>
+      </button>
+      <button class="tool-btn" id="btnKey" title="Clé API">
+        <svg viewBox="0 0 24 24"><circle cx="7.5" cy="15.5" r="5.5"/><path d="m21 2-9.6 9.6"/><path d="m15.5 7.5 3 3L22 7l-3-3"/></svg>
+      </button>
+      <button class="tool-btn" id="btnClear" title="Nouvelle discussion">
+        <svg viewBox="0 0 24 24"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+      </button>
     </div>
-    <button class="toggle-chip" id="btnToggleContext" title="Activer ou désactiver l'envoi automatique du code">Actif</button>
   </div>
 
-  <!-- Tiroir des pools -->
-  <div class="pools-panel" id="poolsPanel">
-    <div style="font-weight: 700; margin-bottom: 6px; color: var(--ar-text-muted);">État des Pools en temps réel</div>
-    <div class="pool-row">
+  <!-- Tiroir de diagnostic rétractable -->
+  <div class="status-drawer" id="statusDrawer">
+    <div class="drawer-row">
       <span>gpt-6-astra (/v1/responses)</span>
-      <span class="pool-badge badge-ok" id="status-gpt-6-astra">Disponible</span>
+      <span class="drawer-tag tag-ok" id="status-gpt-6-astra">Disponible</span>
     </div>
-    <div class="pool-row">
+    <div class="drawer-row">
       <span>claude-opus-5 (/v1/chat/completions)</span>
-      <span class="pool-badge badge-ok" id="status-claude-opus-5">Disponible</span>
+      <span class="drawer-tag tag-ok" id="status-claude-opus-5">Disponible</span>
     </div>
-    <div class="pool-row">
+    <div class="drawer-row">
       <span>deepseek-v4-flash (Secours)</span>
-      <span class="pool-badge badge-ok" id="status-deepseek-v4-flash">Actif</span>
+      <span class="drawer-tag tag-ok" id="status-deepseek-v4-flash">Actif</span>
     </div>
-    <div style="margin-top: 8px; display: flex; gap: 6px;">
-      <button class="action-btn" id="btnRefreshQuotas" style="flex: 1;">↻ Actualiser</button>
-      <button class="action-btn" id="btnUpdateKey" style="flex: 1;">🔑 Modifier la clé</button>
+    <div style="margin-top: 6px; display: flex; justify-content: flex-end;">
+      <button class="code-btn" id="btnRefreshQuotas" style="font-size: 10px;">Actualiser les statuts</button>
     </div>
   </div>
 
-  <!-- Zone de conversation -->
-  <div class="chat-view" id="chatView">
-    <div class="welcome-card" id="welcomeCard">
-      <div class="welcome-title">AgentRouter Assistant</div>
-      <div class="welcome-desc">L'IA connectée à votre éditeur : elle lit votre code actif et répond en direct.</div>
-      <div class="prompt-suggestions">
-        <button class="suggestion-btn" data-prompt="Explique le code du fichier actif étape par étape">
-          💡 Expliquer le fichier actif
-        </button>
-        <button class="suggestion-btn" data-prompt="Analyse ce fichier, détecte les anomalies et optimise les performances">
-          🚀 Optimiser et corriger ce code
-        </button>
-        <button class="suggestion-btn" data-prompt="Rédige des tests unitaires complets pour ce code">
-          🧪 Générer des tests unitaires
-        </button>
+  <!-- Fil des messages -->
+  <div class="message-stream" id="messageStream">
+    <div class="empty-state" id="emptyState">
+      <div class="empty-title">AgentRouter</div>
+      <div class="empty-sub">Posez une question sur le code ouvert devant vous.</div>
+      <div class="suggestions">
+        <div class="suggestion-item" data-prompt="Explique le code du fichier actif étape par étape">
+          <span>Expliquer le fichier actif</span>
+          <span style="color: var(--fg-subtle);">→</span>
+        </div>
+        <div class="suggestion-item" data-prompt="Analyse ce fichier, détecte les anomalies et optimise le code">
+          <span>Optimiser et corriger le code</span>
+          <span style="color: var(--fg-subtle);">→</span>
+        </div>
+        <div class="suggestion-item" data-prompt="Rédige des tests unitaires complets pour ce fichier">
+          <span>Générer des tests unitaires</span>
+          <span style="color: var(--fg-subtle);">→</span>
+        </div>
       </div>
     </div>
   </div>
 
-  <!-- Barre de saisie -->
-  <div class="footer">
-    <div class="input-box">
-      <textarea class="chat-textarea" id="chatTextarea" rows="1" placeholder="Demander à AgentRouter... (Entrée pour envoyer)"></textarea>
-      <button class="send-button" id="btnSend" title="Envoyer">
-        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
-          <line x1="22" y1="2" x2="11" y2="13"></line>
-          <polygon points="22 2 15 22 11 13 2 9 22 2"></polygon>
-        </svg>
+  <!-- Barre de saisie inférieure sobre -->
+  <div class="input-dock">
+    <div class="context-pill" id="contextPill" style="display: none;">
+      <div class="context-left">
+        <div class="active-dot"></div>
+        <span id="contextText">Fichier actif</span>
+      </div>
+      <button class="context-toggle-btn" id="btnToggleContext" title="Activer ou désactiver l'envoi du code">Inclure</button>
+    </div>
+    <div class="input-wrapper">
+      <textarea class="prompt-box" id="promptBox" rows="1" placeholder="Demander à AgentRouter..."></textarea>
+      <button class="send-icon-btn" id="btnSend" title="Envoyer (Entrée)">
+        <svg viewBox="0 0 24 24"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg>
       </button>
     </div>
   </div>
@@ -792,34 +740,34 @@ DIRECTIVES :
     const vscode = acquireVsCodeApi();
 
     const modelSelect = document.getElementById("modelSelect");
-    const btnTogglePools = document.getElementById("btnTogglePools");
-    const poolsPanel = document.getElementById("poolsPanel");
+    const btnToggleDrawer = document.getElementById("btnToggleDrawer");
+    const statusDrawer = document.getElementById("statusDrawer");
     const btnRefreshQuotas = document.getElementById("btnRefreshQuotas");
     const btnCheckIn = document.getElementById("btnCheckIn");
+    const btnKey = document.getElementById("btnKey");
     const btnClear = document.getElementById("btnClear");
-    const btnUpdateKey = document.getElementById("btnUpdateKey");
-    const chatView = document.getElementById("chatView");
-    const welcomeCard = document.getElementById("welcomeCard");
-    const contextBar = document.getElementById("contextBar");
-    const contextLabel = document.getElementById("contextLabel");
+    const messageStream = document.getElementById("messageStream");
+    const emptyState = document.getElementById("emptyState");
+    const contextPill = document.getElementById("contextPill");
+    const contextText = document.getElementById("contextText");
     const btnToggleContext = document.getElementById("btnToggleContext");
-    const chatTextarea = document.getElementById("chatTextarea");
+    const promptBox = document.getElementById("promptBox");
     const btnSend = document.getElementById("btnSend");
 
     let isStreaming = false;
-    let currentBubble = null;
-    let currentRawText = "";
-    let activeContext = null;
+    let currentAssistantBlock = null;
+    let currentRaw = "";
+    let activeCtx = null;
     let includeActiveFile = true;
-    let conversation = [];
+    let chatHistory = [];
 
     const FENCE = String.fromCharCode(96, 96, 96);
 
     // Initialisation
     vscode.postMessage({ type: "init" });
 
-    btnTogglePools.addEventListener("click", () => {
-      poolsPanel.style.display = poolsPanel.style.display === "block" ? "none" : "block";
+    btnToggleDrawer.addEventListener("click", () => {
+      statusDrawer.style.display = statusDrawer.style.display === "block" ? "none" : "block";
     });
 
     btnRefreshQuotas.addEventListener("click", () => {
@@ -830,46 +778,46 @@ DIRECTIVES :
       vscode.postMessage({ type: "checkIn" });
     });
 
-    btnToggleContext.addEventListener("click", () => {
-      includeActiveFile = !includeActiveFile;
-      btnToggleContext.textContent = includeActiveFile ? "Actif" : "Ignoré";
-      btnToggleContext.style.opacity = includeActiveFile ? "1" : "0.5";
-    });
-
-    btnUpdateKey.addEventListener("click", () => {
-      const key = prompt("Entrez votre clé API AgentRouter (sk-...) :");
+    btnKey.addEventListener("click", () => {
+      const key = prompt("Clé API AgentRouter (sk-...) :");
       if (key) {
         vscode.postMessage({ type: "saveApiKey", apiKey: key });
       }
     });
 
+    btnToggleContext.addEventListener("click", () => {
+      includeActiveFile = !includeActiveFile;
+      btnToggleContext.textContent = includeActiveFile ? "Inclure" : "Ignorer";
+      btnToggleContext.style.opacity = includeActiveFile ? "1" : "0.5";
+    });
+
     btnClear.addEventListener("click", () => {
-      conversation = [];
-      chatView.innerHTML = "";
-      chatView.appendChild(welcomeCard);
-      welcomeCard.style.display = "block";
+      chatHistory = [];
+      messageStream.innerHTML = "";
+      messageStream.appendChild(emptyState);
+      emptyState.style.display = "block";
     });
 
     modelSelect.addEventListener("change", (e) => {
       vscode.postMessage({ type: "changeModel", model: e.target.value });
     });
 
-    document.querySelectorAll(".suggestion-btn").forEach(btn => {
-      btn.addEventListener("click", () => {
-        const prompt = btn.getAttribute("data-prompt");
-        if (prompt) sendMessage(prompt);
+    document.querySelectorAll(".suggestion-item").forEach(item => {
+      item.addEventListener("click", () => {
+        const prompt = item.getAttribute("data-prompt");
+        if (prompt) submitMessage(prompt);
       });
     });
 
-    chatTextarea.addEventListener("input", () => {
-      chatTextarea.style.height = "auto";
-      chatTextarea.style.height = Math.min(chatTextarea.scrollHeight, 140) + "px";
+    promptBox.addEventListener("input", () => {
+      promptBox.style.height = "auto";
+      promptBox.style.height = Math.min(promptBox.scrollHeight, 120) + "px";
     });
 
-    chatTextarea.addEventListener("keydown", (e) => {
+    promptBox.addEventListener("keydown", (e) => {
       if (e.key === "Enter" && !e.shiftKey) {
         e.preventDefault();
-        sendMessage();
+        submitMessage();
       }
     });
 
@@ -877,66 +825,82 @@ DIRECTIVES :
       if (isStreaming) {
         vscode.postMessage({ type: "abortStream" });
       } else {
-        sendMessage();
+        submitMessage();
       }
     });
 
-    function sendMessage(forcedText) {
-      const text = (forcedText || chatTextarea.value).trim();
+    function submitMessage(forced) {
+      const text = (forced || promptBox.value).trim();
       if (!text || isStreaming) return;
 
-      welcomeCard.style.display = "none";
+      emptyState.style.display = "none";
 
       let fileTag = "";
-      if (includeActiveFile && activeContext && activeContext.hasActiveFile) {
-        fileTag = activeContext.fileName;
-        if (activeContext.hasSelection) {
-          fileTag += " (L. " + activeContext.selectionLines + " sél.)";
+      if (includeActiveFile && activeCtx && activeCtx.hasActiveFile) {
+        fileTag = activeCtx.fileName;
+        if (activeCtx.hasSelection) {
+          fileTag += " (" + activeCtx.selectionLines + " lignes)";
         }
       }
 
-      appendMessage("user", text, fileTag);
-      conversation.push({ role: "user", content: text });
+      appendUserMsg(text, fileTag);
+      chatHistory.push({ role: "user", content: text });
 
-      chatTextarea.value = "";
-      chatTextarea.style.height = "auto";
+      promptBox.value = "";
+      promptBox.style.height = "auto";
 
-      // Bulle assistant avec indicateur d'attente
-      currentBubble = appendMessage("assistant", "");
-      currentBubble.innerHTML = '<div class="typing-indicator"><div class="typing-dot"></div><div class="typing-dot"></div><div class="typing-dot"></div></div>';
-      currentRawText = "";
+      currentAssistantBlock = appendAssistantMsg();
+      currentRaw = "";
 
       isStreaming = true;
-      btnSend.classList.add("stop-button");
-      btnSend.innerHTML = "■";
+      btnSend.innerHTML = '<span style="font-size: 11px;">■</span>';
 
       vscode.postMessage({
         type: "chatMessage",
-        messages: conversation,
+        messages: chatHistory,
         model: modelSelect.value,
         includeActiveFile: includeActiveFile
       });
     }
 
-    function appendMessage(role, initialText, fileTag) {
-      const container = document.createElement("div");
-      container.className = "message-container " + role;
+    function appendUserMsg(text, fileTag) {
+      const block = document.createElement("div");
+      block.className = "msg-block user-msg";
 
+      const header = document.createElement("div");
+      header.className = "msg-header";
+      header.innerHTML = '<span class="user-pill">Vous</span>';
       if (fileTag) {
-        const tag = document.createElement("span");
-        tag.className = "active-file-tag";
-        tag.textContent = "📄 " + fileTag;
-        container.appendChild(tag);
+        header.innerHTML += '<span class="file-ref">' + fileTag + '</span>';
       }
+      block.appendChild(header);
 
-      const bubble = document.createElement("div");
-      bubble.className = "bubble";
-      bubble.textContent = initialText;
-      container.appendChild(bubble);
+      const content = document.createElement("div");
+      content.className = "msg-content";
+      content.textContent = text;
+      block.appendChild(content);
 
-      chatView.appendChild(container);
-      chatView.scrollTop = chatView.scrollHeight;
-      return bubble;
+      messageStream.appendChild(block);
+      messageStream.scrollTop = messageStream.scrollHeight;
+    }
+
+    function appendAssistantMsg() {
+      const block = document.createElement("div");
+      block.className = "msg-block assistant-msg";
+
+      const header = document.createElement("div");
+      header.className = "msg-header";
+      header.textContent = modelSelect.options[modelSelect.selectedIndex].text;
+      block.appendChild(header);
+
+      const content = document.createElement("div");
+      content.className = "msg-content";
+      content.innerHTML = '<span class="cursor-blink"></span>';
+      block.appendChild(content);
+
+      messageStream.appendChild(block);
+      messageStream.scrollTop = messageStream.scrollHeight;
+      return content;
     }
 
     function renderMarkdown(text) {
@@ -954,38 +918,42 @@ DIRECTIVES :
             lang = "code";
           }
 
-          const wrapper = document.createElement("div");
-          wrapper.className = "code-wrapper";
+          const wrap = document.createElement("div");
+          wrap.className = "code-container";
 
-          const header = document.createElement("div");
-          header.className = "code-header";
-          header.innerHTML = "<span>" + lang + "</span>";
+          const top = document.createElement("div");
+          top.className = "code-top";
+          top.innerHTML = "<span>" + lang + "</span>";
 
           const actions = document.createElement("div");
-          actions.className = "code-actions";
+          actions.className = "code-btns";
 
           const btnInsert = document.createElement("button");
-          btnInsert.className = "code-action-btn";
-          btnInsert.textContent = "Insérer au curseur";
+          btnInsert.className = "code-btn";
+          btnInsert.textContent = "Insérer";
           btnInsert.onclick = () => vscode.postMessage({ type: "insertCode", code: codeContent, replace: false });
 
           const btnCopy = document.createElement("button");
-          btnCopy.className = "code-action-btn";
+          btnCopy.className = "code-btn";
           btnCopy.textContent = "Copier";
-          btnCopy.onclick = () => vscode.postMessage({ type: "copyToClipboard", text: codeContent });
+          btnCopy.onclick = () => {
+            vscode.postMessage({ type: "copyToClipboard", text: codeContent });
+            btnCopy.textContent = "Copié";
+            setTimeout(() => { btnCopy.textContent = "Copier"; }, 1500);
+          };
 
           actions.appendChild(btnInsert);
           actions.appendChild(btnCopy);
-          header.appendChild(actions);
+          top.appendChild(actions);
 
           const pre = document.createElement("pre");
           const codeEl = document.createElement("code");
           codeEl.textContent = codeContent;
           pre.appendChild(codeEl);
 
-          wrapper.appendChild(header);
-          wrapper.appendChild(pre);
-          container.appendChild(wrapper);
+          wrap.appendChild(top);
+          wrap.appendChild(pre);
+          container.appendChild(wrap);
         } else {
           const p = document.createElement("p");
           p.style.whiteSpace = "pre-wrap";
@@ -1005,18 +973,18 @@ DIRECTIVES :
           break;
         }
         case "contextUpdate": {
-          activeContext = msg;
+          activeCtx = msg;
           if (msg.hasActiveFile) {
-            contextBar.style.display = "flex";
-            let label = "👁️ " + msg.fileName;
+            contextPill.style.display = "inline-flex";
+            let label = msg.fileName;
             if (msg.hasSelection) {
-              label += " (" + msg.selectionLines + " lignes sél.)";
+              label += " (" + msg.selectionLines + " lignes)";
             } else {
-              label += " (L. " + msg.cursorLine + ")";
+              label += ":" + msg.cursorLine;
             }
-            contextLabel.textContent = label;
+            contextText.textContent = label;
           } else {
-            contextBar.style.display = "none";
+            contextPill.style.display = "none";
           }
           break;
         }
@@ -1024,29 +992,30 @@ DIRECTIVES :
           break;
         }
         case "streamChunk": {
-          currentRawText += msg.chunk;
-          if (currentBubble) {
-            currentBubble.innerHTML = "";
-            currentBubble.appendChild(renderMarkdown(currentRawText));
-            chatView.scrollTop = chatView.scrollHeight;
+          currentRaw += msg.chunk;
+          if (currentAssistantBlock) {
+            currentAssistantBlock.innerHTML = "";
+            currentAssistantBlock.appendChild(renderMarkdown(currentRaw));
+            currentAssistantBlock.innerHTML += '<span class="cursor-blink"></span>';
+            messageStream.scrollTop = messageStream.scrollHeight;
           }
           break;
         }
         case "streamDone": {
           isStreaming = false;
-          btnSend.classList.remove("stop-button");
-          btnSend.innerHTML = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="22" y1="2" x2="11" y2="13"></line><polygon points="22 2 15 22 11 13 2 9 22 2"></polygon></svg>';
-          if (currentRawText) {
-            conversation.push({ role: "assistant", content: currentRawText });
+          btnSend.innerHTML = '<svg viewBox="0 0 24 24"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg>';
+          if (currentAssistantBlock) {
+            currentAssistantBlock.innerHTML = "";
+            currentAssistantBlock.appendChild(renderMarkdown(currentRaw));
+            chatHistory.push({ role: "assistant", content: currentRaw });
           }
           break;
         }
         case "streamError": {
           isStreaming = false;
-          btnSend.classList.remove("stop-button");
-          btnSend.innerHTML = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="22" y1="2" x2="11" y2="13"></line><polygon points="22 2 15 22 11 13 2 9 22 2"></polygon></svg>';
-          if (currentBubble) {
-            currentBubble.innerHTML += "<div style='color: var(--ar-danger); margin-top: 6px; font-weight: 600;'>[Erreur : " + msg.error + "]</div>";
+          btnSend.innerHTML = '<svg viewBox="0 0 24 24"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"></polygon></svg>';
+          if (currentAssistantBlock) {
+            currentAssistantBlock.innerHTML += '<div style="color: var(--vscode-errorForeground, #f87171); margin-top: 4px;">Erreur : ' + msg.error + '</div>';
           }
           break;
         }
@@ -1055,13 +1024,14 @@ DIRECTIVES :
             const el = document.getElementById("status-" + model);
             if (el) {
               if (info.available) {
-                el.className = "pool-badge badge-ok";
+                el.className = "drawer-tag tag-ok";
                 el.textContent = "200 OK";
               } else if (info.message.includes("402")) {
-                el.className = "pool-badge badge-warn";
+                el.className = "drawer-tag tag-warn";
                 el.textContent = "Quota 402";
               } else {
-                el.className = "pool-badge badge-err";
+                el.className = "drawer-tag";
+                el.style.color = "#f87171";
                 el.textContent = "Erreur";
               }
             }
@@ -1069,12 +1039,12 @@ DIRECTIVES :
           break;
         }
         case "checkInResult": {
-          btnCheckIn.textContent = msg.success ? "✓ Fait" : "🎁 +25$";
+          btnCheckIn.style.color = msg.success ? "#4ade80" : "inherit";
           break;
         }
         case "externalPrompt": {
           if (msg.prompt) {
-            sendMessage(msg.prompt);
+            submitMessage(msg.prompt);
           }
           break;
         }
