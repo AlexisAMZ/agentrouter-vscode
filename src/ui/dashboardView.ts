@@ -34,7 +34,7 @@ export class AgentRouterDashboardProvider implements vscode.WebviewViewProvider 
       switch (data.type) {
         case "init": {
           await this.sendInitialState();
-          this.sendActiveEditorSelection();
+          this.sendActiveEditorContext();
           break;
         }
         case "changeModel": {
@@ -90,7 +90,7 @@ export class AgentRouterDashboardProvider implements vscode.WebviewViewProvider 
           break;
         }
         case "chatMessage": {
-          await this.handleChatMessage(data.messages, data.model);
+          await this.handleChatMessage(data.messages, data.model, data.includeActiveFile ?? true);
           break;
         }
         case "abortStream": {
@@ -119,33 +119,30 @@ export class AgentRouterDashboardProvider implements vscode.WebviewViewProvider 
     });
   }
 
-  public sendActiveEditorSelection() {
+  public sendActiveEditorContext() {
     const editor = vscode.window.activeTextEditor;
-    if (!editor) {
-      this.postMessage({ type: "selectionUpdate", hasSelection: false });
+    if (!editor || !editor.document || editor.document.isUntitled) {
+      this.postMessage({ type: "contextUpdate", hasActiveFile: false });
       return;
     }
 
+    const doc = editor.document;
+    const relativePath = vscode.workspace.asRelativePath(doc.uri);
     const selection = editor.selection;
-    const selectedText = editor.document.getText(selection);
-    const fileName = editor.document.fileName.split("/").pop() || "fichier";
+    const selectedText = doc.getText(selection);
+    const cursorLine = selection.active.line + 1;
+    const lineCount = doc.lineCount;
 
-    if (selectedText.trim().length > 0) {
-      const lineCount = selection.end.line - selection.start.line + 1;
-      this.postMessage({
-        type: "selectionUpdate",
-        hasSelection: true,
-        fileName,
-        lineCount,
-        text: selectedText,
-      });
-    } else {
-      this.postMessage({
-        type: "selectionUpdate",
-        hasSelection: false,
-        fileName,
-      });
-    }
+    this.postMessage({
+      type: "contextUpdate",
+      hasActiveFile: true,
+      fileName: relativePath,
+      language: doc.languageId,
+      lineCount,
+      cursorLine,
+      hasSelection: selectedText.trim().length > 0,
+      selectionLines: selectedText.trim().length > 0 ? (selection.end.line - selection.start.line + 1) : 0,
+    });
   }
 
   public sendExternalPrompt(prompt: string, contextCode?: string) {
@@ -173,15 +170,61 @@ export class AgentRouterDashboardProvider implements vscode.WebviewViewProvider 
     vscode.window.showInformationMessage("Code inséré dans le fichier actif.");
   }
 
-  private async handleChatMessage(messages: ChatMessage[], model: SupportedModel) {
+  private async handleChatMessage(messages: ChatMessage[], model: SupportedModel, includeActiveFile: boolean) {
     this.postMessage({ type: "streamStart" });
     const startTime = Date.now();
     this.abortController = new AbortController();
 
+    const enrichedMessages: ChatMessage[] = [];
+    const editor = vscode.window.activeTextEditor;
+
+    // Injection automatique du contexte de l'éditeur (comme Claude Code / Copilot)
+    if (includeActiveFile && editor && editor.document && !editor.document.isUntitled) {
+      const doc = editor.document;
+      const relativePath = vscode.workspace.asRelativePath(doc.uri);
+      const cursorLine = editor.selection.active.line + 1;
+      const selection = doc.getText(editor.selection);
+      const workspaceName = vscode.workspace.name || "projet";
+
+      let fileContent = doc.getText();
+      if (doc.lineCount > 2500) {
+        fileContent = fileContent.split("\n").slice(0, 2500).join("\n") + "\n// ... (fichier tronqué à 2500 lignes)";
+      }
+
+      const openTabs = vscode.workspace.textDocuments
+        .map((d) => vscode.workspace.asRelativePath(d.uri))
+        .filter((p) => !p.startsWith(".") && !p.includes("git/") && !p.includes("node_modules/"))
+        .slice(0, 10);
+
+      const systemPrompt = `Tu es l'assistant de code d'Alexis AMZ dans son IDE (AgentRouter AI).
+Tu as accès en temps réel au fichier ouvert et à l'état de l'éditeur.
+
+CONTEXTE ACTIF DE L'ÉDITEUR :
+- Projet / Workspace : ${workspaceName}
+- Fichier actuellement affiché : ${relativePath} (${doc.lineCount} lignes, langage: ${doc.languageId})
+- Ligne du curseur : ${cursorLine}
+${selection.trim().length > 0 ? `- Sélection de code active :\n\`\`\`${doc.languageId}\n${selection}\n\`\`\`\n` : ""}
+- Onglets ouverts dans l'IDE : ${openTabs.join(", ")}
+
+CONTENU INTÉGRAL DU FICHIER EN COURS DE LECTURE (${relativePath}) :
+\`\`\`${doc.languageId}
+${fileContent}
+\`\`\`
+
+DIRECTIVES :
+1. Analyse directement le code ci-dessus pour répondre aux questions d'Alexis.
+2. Réponds en français avec concision et précision.
+3. Rédige tout code dans des blocs markdown syntaxés pour permettre une insertion directe.`;
+
+      enrichedMessages.push({ role: "system", content: systemPrompt });
+    }
+
+    enrichedMessages.push(...messages);
+
     try {
       const stream = this.client.streamChat({
         model,
-        messages,
+        messages: enrichedMessages,
       });
 
       for await (const chunk of stream) {
@@ -334,6 +377,51 @@ export class AgentRouterDashboardProvider implements vscode.WebviewViewProvider 
       border-color: var(--ar-accent);
     }
 
+    /* Bandeau d'état du contexte actif (Live File Peek) */
+    .context-bar {
+      padding: 6px 12px;
+      background: rgba(145, 70, 255, 0.08);
+      border-bottom: 1px solid rgba(145, 70, 255, 0.2);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 11px;
+      color: #c4b5fd;
+      flex-shrink: 0;
+    }
+
+    .context-info {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      overflow: hidden;
+      white-space: nowrap;
+      text-overflow: ellipsis;
+    }
+
+    .context-dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: #10b981;
+      box-shadow: 0 0 6px #10b981;
+      flex-shrink: 0;
+    }
+
+    .toggle-chip {
+      background: rgba(255, 255, 255, 0.08);
+      border: none;
+      color: #e2e8f0;
+      font-size: 10px;
+      padding: 2px 6px;
+      border-radius: 4px;
+      cursor: pointer;
+    }
+
+    .toggle-chip:hover {
+      background: rgba(255, 255, 255, 0.15);
+    }
+
     /* Tiroir déroulant des quotas */
     .pools-panel {
       background: rgba(0, 0, 0, 0.25);
@@ -458,7 +546,7 @@ export class AgentRouterDashboardProvider implements vscode.WebviewViewProvider 
       width: 100%;
     }
 
-    .context-tag {
+    .active-file-tag {
       font-size: 10px;
       color: #c4b5fd;
       background: rgba(145, 70, 255, 0.12);
@@ -554,28 +642,6 @@ export class AgentRouterDashboardProvider implements vscode.WebviewViewProvider 
       gap: 8px;
     }
 
-    .selection-chip {
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-      background: rgba(145, 70, 255, 0.12);
-      border: 1px solid rgba(145, 70, 255, 0.28);
-      color: #c4b5fd;
-      font-size: 10.5px;
-      padding: 3px 8px;
-      border-radius: 6px;
-      cursor: pointer;
-      max-width: 100%;
-      overflow: hidden;
-      white-space: nowrap;
-      text-overflow: ellipsis;
-      user-select: none;
-    }
-
-    .selection-chip:hover {
-      background: rgba(145, 70, 255, 0.2);
-    }
-
     .input-box {
       position: relative;
       display: flex;
@@ -660,6 +726,15 @@ export class AgentRouterDashboardProvider implements vscode.WebviewViewProvider 
     </select>
   </div>
 
+  <!-- Bandeau Live Context -->
+  <div class="context-bar" id="contextBar" style="display: none;">
+    <div class="context-info">
+      <div class="context-dot"></div>
+      <span id="contextLabel">Fichier actif : Aucun</span>
+    </div>
+    <button class="toggle-chip" id="btnToggleContext" title="Activer ou désactiver l'envoi automatique du code">Actif</button>
+  </div>
+
   <!-- Tiroir des pools -->
   <div class="pools-panel" id="poolsPanel">
     <div style="font-weight: 700; margin-bottom: 6px; color: var(--ar-text-muted);">État des Pools en temps réel</div>
@@ -685,12 +760,12 @@ export class AgentRouterDashboardProvider implements vscode.WebviewViewProvider 
   <div class="chat-view" id="chatView">
     <div class="welcome-card" id="welcomeCard">
       <div class="welcome-title">AgentRouter Assistant</div>
-      <div class="welcome-desc">Modèles IA haute performance connectés directement à votre IDE.</div>
+      <div class="welcome-desc">L'IA connectée à votre éditeur : elle lit votre code actif et répond en direct.</div>
       <div class="prompt-suggestions">
         <button class="suggestion-btn" data-prompt="Explique le code du fichier actif étape par étape">
-          💡 Expliquer le code du fichier actif
+          💡 Expliquer le fichier actif
         </button>
-        <button class="suggestion-btn" data-prompt="Analyse ce code, détecte les anomalies et optimise les performances">
+        <button class="suggestion-btn" data-prompt="Analyse ce fichier, détecte les anomalies et optimise les performances">
           🚀 Optimiser et corriger ce code
         </button>
         <button class="suggestion-btn" data-prompt="Rédige des tests unitaires complets pour ce code">
@@ -702,10 +777,6 @@ export class AgentRouterDashboardProvider implements vscode.WebviewViewProvider 
 
   <!-- Barre de saisie -->
   <div class="footer">
-    <div class="selection-chip" id="selectionChip" style="display: none;">
-      <span>📄</span>
-      <span id="selectionLabel">Sélection active</span>
-    </div>
     <div class="input-box">
       <textarea class="chat-textarea" id="chatTextarea" rows="1" placeholder="Demander à AgentRouter... (Entrée pour envoyer)"></textarea>
       <button class="send-button" id="btnSend" title="Envoyer">
@@ -729,15 +800,17 @@ export class AgentRouterDashboardProvider implements vscode.WebviewViewProvider 
     const btnUpdateKey = document.getElementById("btnUpdateKey");
     const chatView = document.getElementById("chatView");
     const welcomeCard = document.getElementById("welcomeCard");
-    const selectionChip = document.getElementById("selectionChip");
-    const selectionLabel = document.getElementById("selectionLabel");
+    const contextBar = document.getElementById("contextBar");
+    const contextLabel = document.getElementById("contextLabel");
+    const btnToggleContext = document.getElementById("btnToggleContext");
     const chatTextarea = document.getElementById("chatTextarea");
     const btnSend = document.getElementById("btnSend");
 
     let isStreaming = false;
     let currentBubble = null;
     let currentRawText = "";
-    let activeSelection = null;
+    let activeContext = null;
+    let includeActiveFile = true;
     let conversation = [];
 
     const FENCE = String.fromCharCode(96, 96, 96);
@@ -755,6 +828,12 @@ export class AgentRouterDashboardProvider implements vscode.WebviewViewProvider 
 
     btnCheckIn.addEventListener("click", () => {
       vscode.postMessage({ type: "checkIn" });
+    });
+
+    btnToggleContext.addEventListener("click", () => {
+      includeActiveFile = !includeActiveFile;
+      btnToggleContext.textContent = includeActiveFile ? "Actif" : "Ignoré";
+      btnToggleContext.style.opacity = includeActiveFile ? "1" : "0.5";
     });
 
     btnUpdateKey.addEventListener("click", () => {
@@ -808,15 +887,16 @@ export class AgentRouterDashboardProvider implements vscode.WebviewViewProvider 
 
       welcomeCard.style.display = "none";
 
-      let promptWithContext = text;
-      let contextNote = "";
-      if (activeSelection && activeSelection.hasSelection && activeSelection.text) {
-        promptWithContext = text + "\\n\\n" + FENCE + "\\n// " + activeSelection.fileName + " (lignes sélectionnées)\\n" + activeSelection.text + "\\n" + FENCE;
-        contextNote = activeSelection.fileName + " (" + activeSelection.lineCount + " lignes)";
+      let fileTag = "";
+      if (includeActiveFile && activeContext && activeContext.hasActiveFile) {
+        fileTag = activeContext.fileName;
+        if (activeContext.hasSelection) {
+          fileTag += " (L. " + activeContext.selectionLines + " sél.)";
+        }
       }
 
-      appendMessage("user", text, contextNote);
-      conversation.push({ role: "user", content: promptWithContext });
+      appendMessage("user", text, fileTag);
+      conversation.push({ role: "user", content: text });
 
       chatTextarea.value = "";
       chatTextarea.style.height = "auto";
@@ -833,18 +913,19 @@ export class AgentRouterDashboardProvider implements vscode.WebviewViewProvider 
       vscode.postMessage({
         type: "chatMessage",
         messages: conversation,
-        model: modelSelect.value
+        model: modelSelect.value,
+        includeActiveFile: includeActiveFile
       });
     }
 
-    function appendMessage(role, initialText, contextNote) {
+    function appendMessage(role, initialText, fileTag) {
       const container = document.createElement("div");
       container.className = "message-container " + role;
 
-      if (contextNote) {
+      if (fileTag) {
         const tag = document.createElement("span");
-        tag.className = "context-tag";
-        tag.textContent = "📄 " + contextNote;
+        tag.className = "active-file-tag";
+        tag.textContent = "📄 " + fileTag;
         container.appendChild(tag);
       }
 
@@ -923,13 +1004,19 @@ export class AgentRouterDashboardProvider implements vscode.WebviewViewProvider 
           if (msg.model) modelSelect.value = msg.model;
           break;
         }
-        case "selectionUpdate": {
-          activeSelection = msg;
-          if (msg.hasSelection) {
-            selectionChip.style.display = "inline-flex";
-            selectionLabel.textContent = msg.fileName + " (" + msg.lineCount + " lignes sélectionnées)";
+        case "contextUpdate": {
+          activeContext = msg;
+          if (msg.hasActiveFile) {
+            contextBar.style.display = "flex";
+            let label = "👁️ " + msg.fileName;
+            if (msg.hasSelection) {
+              label += " (" + msg.selectionLines + " lignes sél.)";
+            } else {
+              label += " (L. " + msg.cursorLine + ")";
+            }
+            contextLabel.textContent = label;
           } else {
-            selectionChip.style.display = "none";
+            contextBar.style.display = "none";
           }
           break;
         }
@@ -963,13 +1050,6 @@ export class AgentRouterDashboardProvider implements vscode.WebviewViewProvider 
           }
           break;
         }
-        case "allQuotasChecking": {
-          document.querySelectorAll("[id^='status-']").forEach(el => {
-            el.className = "pool-badge badge-warn";
-            el.textContent = "Test...";
-          });
-          break;
-        }
         case "allQuotasResult": {
           for (const [model, info] of Object.entries(msg.results)) {
             const el = document.getElementById("status-" + model);
@@ -994,14 +1074,6 @@ export class AgentRouterDashboardProvider implements vscode.WebviewViewProvider 
         }
         case "externalPrompt": {
           if (msg.prompt) {
-            if (msg.contextCode) {
-              activeSelection = {
-                hasSelection: true,
-                fileName: "sélection",
-                lineCount: msg.contextCode.split("\\n").length,
-                text: msg.contextCode
-              };
-            }
             sendMessage(msg.prompt);
           }
           break;

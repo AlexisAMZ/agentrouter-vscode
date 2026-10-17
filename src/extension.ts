@@ -57,13 +57,13 @@ export async function activate(context: vscode.ExtensionContext) {
     )
   );
 
-  // Synchronisation dynamique de la sélection active avec l'assistant
+  // Synchronisation dynamique du fichier actif et de la sélection avec l'assistant
   context.subscriptions.push(
     vscode.window.onDidChangeTextEditorSelection(() => {
-      dashboardProvider.sendActiveEditorSelection();
+      dashboardProvider.sendActiveEditorContext();
     }),
     vscode.window.onDidChangeActiveTextEditor(() => {
-      dashboardProvider.sendActiveEditorSelection();
+      dashboardProvider.sendActiveEditorContext();
     })
   );
 
