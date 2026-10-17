@@ -45,6 +45,15 @@ export async function activate(context: vscode.ExtensionContext) {
           retainContextWhenHidden: true,
         },
       }
+    ),
+    vscode.window.registerWebviewViewProvider(
+      "agentrouter.dashboard.explorer",
+      dashboardProvider,
+      {
+        webviewOptions: {
+          retainContextWhenHidden: true,
+        },
+      }
     )
   );
 

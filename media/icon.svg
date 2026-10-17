@@ -1,3 +1,16 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24">
-  <path fill="currentColor" d="M12 2a2 2 0 0 1 2 2v2h2a2 2 0 0 1 2 2v2h2a2 2 0 1 1 0 4h-2v2a2 2 0 0 1-2 2h-2v2a2 2 0 1 1-4 0v-2H8a2 2 0 0 1-2-2v-2H4a2 2 0 1 1 0-4h2V8a2 2 0 0 1 2-2h2V4a2 2 0 0 1 2-2zm-4 6v8h8V8H8zm2 2h4v4h-4v-4z"/>
+<svg width="24" height="24" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <!-- Puce centrale -->
+  <rect x="5" y="5" width="14" height="14" rx="2.5" stroke="currentColor" stroke-width="1.8"/>
+  <!-- Coeur IA -->
+  <rect x="9.5" y="9.5" width="5" height="5" rx="1" fill="currentColor"/>
+  <!-- Broches horizontales -->
+  <line x1="1" y1="9" x2="5" y2="9" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+  <line x1="1" y1="15" x2="5" y2="15" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+  <line x1="19" y1="9" x2="23" y2="9" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+  <line x1="19" y1="15" x2="23" y2="15" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+  <!-- Broches verticales -->
+  <line x1="9" y1="1" x2="9" y2="5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+  <line x1="15" y1="1" x2="15" y2="5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+  <line x1="9" y1="19" x2="9" y2="23" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+  <line x1="15" y1="19" x2="15" y2="23" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
 </svg>

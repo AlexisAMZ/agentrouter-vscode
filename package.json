@@ -19,7 +19,9 @@
   ],
   "main": "./dist/extension.js",
   "activationEvents": [
-    "onStartupFinished"
+    "onStartupFinished",
+    "onView:agentrouter.dashboard",
+    "onView:agentrouter.dashboard.explorer"
   ],
   "contributes": {
     "commands": [
@@ -80,8 +82,14 @@
         {
           "type": "webview",
           "id": "agentrouter.dashboard",
-          "name": "AgentRouter Assistant",
-          "visibility": "visible"
+          "name": "AgentRouter Assistant"
+        }
+      ],
+      "explorer": [
+        {
+          "type": "webview",
+          "id": "agentrouter.dashboard.explorer",
+          "name": "AgentRouter Assistant"
         }
       ]
     },
