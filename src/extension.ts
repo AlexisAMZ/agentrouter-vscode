@@ -7,16 +7,16 @@ import type { SupportedModel } from "./types";
 const SECRET_KEY_NAME = "agentrouter.apiKey";
 
 export async function activate(context: vscode.ExtensionContext) {
-  // Client instance using secure SecretStorage
+  // Client instance utilisant SecretStorage
   const client = new AgentRouterClient(async () => {
     return await context.secrets.get(SECRET_KEY_NAME);
   });
 
-  // Default model from settings
+  // Modèle configuré
   const config = vscode.workspace.getConfiguration("agentrouter");
   let activeModel = config.get<SupportedModel>("defaultModel", "gpt-6-astra");
 
-  // Dashboard Webview Provider (Sidebar Control Center)
+  // Fournisseur de la Webview latérale
   const dashboardProvider = new AgentRouterDashboardProvider(
     context.extensionUri,
     client,
@@ -39,11 +39,26 @@ export async function activate(context: vscode.ExtensionContext) {
   context.subscriptions.push(
     vscode.window.registerWebviewViewProvider(
       AgentRouterDashboardProvider.viewType,
-      dashboardProvider
+      dashboardProvider,
+      {
+        webviewOptions: {
+          retainContextWhenHidden: true,
+        },
+      }
     )
   );
 
-  // Status Bar Manager
+  // Synchronisation dynamique de la sélection active avec l'assistant
+  context.subscriptions.push(
+    vscode.window.onDidChangeTextEditorSelection(() => {
+      dashboardProvider.sendActiveEditorSelection();
+    }),
+    vscode.window.onDidChangeActiveTextEditor(() => {
+      dashboardProvider.sendActiveEditorSelection();
+    })
+  );
+
+  // Barre d'état interactive
   const statusBar = new StatusBarManager(client, async (newModel) => {
     activeModel = newModel;
     await config.update("defaultModel", newModel, vscode.ConfigurationTarget.Global);
@@ -51,7 +66,39 @@ export async function activate(context: vscode.ExtensionContext) {
   statusBar.setModel(activeModel);
   context.subscriptions.push(statusBar);
 
-  // Command: Set API Key
+  // Commande: Ouvrir et focaliser le panneau latéral
+  const focusSidebarCmd = vscode.commands.registerCommand("agentrouter.focusSidebar", async () => {
+    await vscode.commands.executeCommand("agentrouter.dashboard.focus");
+  });
+  context.subscriptions.push(focusSidebarCmd);
+
+  // Commande: Expliquer le code sélectionné
+  const explainCodeCmd = vscode.commands.registerCommand("agentrouter.explainCode", async () => {
+    const editor = vscode.window.activeTextEditor;
+    if (!editor) return;
+    const text = editor.document.getText(editor.selection);
+    await vscode.commands.executeCommand("agentrouter.dashboard.focus");
+    dashboardProvider.sendExternalPrompt(
+      "Explique en détail le fonctionnement de ce code, son algorithme et ses points clés.",
+      text
+    );
+  });
+  context.subscriptions.push(explainCodeCmd);
+
+  // Commande: Optimiser ou corriger le code sélectionné
+  const fixCodeCmd = vscode.commands.registerCommand("agentrouter.fixCode", async () => {
+    const editor = vscode.window.activeTextEditor;
+    if (!editor) return;
+    const text = editor.document.getText(editor.selection);
+    await vscode.commands.executeCommand("agentrouter.dashboard.focus");
+    dashboardProvider.sendExternalPrompt(
+      "Analyse ce code, détecte les anomalies éventuelles et propose une version optimisée et corrigée.",
+      text
+    );
+  });
+  context.subscriptions.push(fixCodeCmd);
+
+  // Commande: Définir la clé API
   const setApiKeyCmd = vscode.commands.registerCommand("agentrouter.setApiKey", async () => {
     const key = await vscode.window.showInputBox({
       title: "AgentRouter : Clé API",
@@ -73,7 +120,7 @@ export async function activate(context: vscode.ExtensionContext) {
   });
   context.subscriptions.push(setApiKeyCmd);
 
-  // Command: Check-In
+  // Commande: Réclamer le bonus quotidien
   const checkInCmd = vscode.commands.registerCommand("agentrouter.checkIn", async () => {
     statusBar.updateStatus("busy", "Réclamation du bonus en cours...");
     const res = await client.checkIn();
@@ -87,7 +134,7 @@ export async function activate(context: vscode.ExtensionContext) {
   });
   context.subscriptions.push(checkInCmd);
 
-  // Command: Check Quotas
+  // Commande: Vérifier les quotas
   const checkQuotasCmd = vscode.commands.registerCommand("agentrouter.checkQuotas", async () => {
     statusBar.updateStatus("busy", "Test des quotas...");
     const res = await client.checkQuota(activeModel);
@@ -101,25 +148,23 @@ export async function activate(context: vscode.ExtensionContext) {
   });
   context.subscriptions.push(checkQuotasCmd);
 
-  // Command: Select Model
+  // Commande: Sélectionner le modèle
   const selectModelCmd = vscode.commands.registerCommand("agentrouter.selectModel", async () => {
     await statusBar.showQuickMenu();
   });
   context.subscriptions.push(selectModelCmd);
 
-  // Check-in automatique au démarrage si activé
+  // Check-in automatique au démarrage
   const autoCheckIn = config.get<boolean>("autoCheckInOnStartup", true);
   if (autoCheckIn) {
     client.checkIn().then((res) => {
       if (res.success) {
         vscode.window.showInformationMessage(`AgentRouter : ${res.message}`);
       }
-    }).catch(() => {
-      // Échec silencieux au démarrage si pas de réseau
-    });
+    }).catch(() => {});
   }
 
-  // Vérification initiale de la clé
+  // Vérification de la clé API
   const existingKey = await context.secrets.get(SECRET_KEY_NAME);
   if (!existingKey) {
     vscode.window

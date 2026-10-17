@@ -24,6 +24,18 @@
   "contributes": {
     "commands": [
       {
+        "command": "agentrouter.focusSidebar",
+        "title": "AgentRouter : Ouvrir le panneau latéral"
+      },
+      {
+        "command": "agentrouter.explainCode",
+        "title": "AgentRouter : Expliquer le code sélectionné"
+      },
+      {
+        "command": "agentrouter.fixCode",
+        "title": "AgentRouter : Optimiser ou corriger le code"
+      },
+      {
         "command": "agentrouter.setApiKey",
         "title": "AgentRouter : Définir la clé API"
       },
@@ -40,6 +52,20 @@
         "title": "AgentRouter : Choisir le modèle actif"
       }
     ],
+    "menus": {
+      "editor/context": [
+        {
+          "command": "agentrouter.explainCode",
+          "group": "agentrouter@1",
+          "when": "editorHasSelection"
+        },
+        {
+          "command": "agentrouter.fixCode",
+          "group": "agentrouter@2",
+          "when": "editorHasSelection"
+        }
+      ]
+    },
     "viewsContainers": {
       "activitybar": [
         {
@@ -54,7 +80,8 @@
         {
           "type": "webview",
           "id": "agentrouter.dashboard",
-          "name": "Control Center"
+          "name": "AgentRouter Assistant",
+          "visibility": "visible"
         }
       ]
     },
