@@ -1,0 +1,79 @@
+{
+  "name": "agentrouter-vscode",
+  "displayName": "AgentRouter for VS Code & Cursor",
+  "description": "Utilise les modèles AgentRouter (GPT-6 Astra, Claude Opus 5, DeepSeek V4) directement dans l'IDE sans proxy externe.",
+  "version": "1.0.0",
+  "publisher": "alexisamz",
+  "engines": {
+    "vscode": "^1.93.0"
+  },
+  "categories": [
+    "AI",
+    "Machine Learning",
+    "Programming Languages"
+  ],
+  "main": "./dist/extension.js",
+  "activationEvents": [
+    "onStartupFinished"
+  ],
+  "contributes": {
+    "commands": [
+      {
+        "command": "agentrouter.setApiKey",
+        "title": "AgentRouter : Définir la clé API"
+      },
+      {
+        "command": "agentrouter.checkIn",
+        "title": "AgentRouter : Réclamer le bonus quotidien (+25 $)"
+      },
+      {
+        "command": "agentrouter.checkQuotas",
+        "title": "AgentRouter : Actualiser le statut des quotas"
+      },
+      {
+        "command": "agentrouter.selectModel",
+        "title": "AgentRouter : Choisir le modèle actif"
+      }
+    ],
+    "configuration": {
+      "title": "AgentRouter",
+      "properties": {
+        "agentrouter.defaultModel": {
+          "type": "string",
+          "default": "gpt-6-astra",
+          "enum": [
+            "gpt-6-astra",
+            "claude-opus-5",
+            "claude-opus-4-8",
+            "deepseek-v4-flash",
+            "gpt-5.6-sol",
+            "glm-5.3"
+          ],
+          "description": "Modèle par défaut utilisé pour les requêtes."
+        },
+        "agentrouter.autoFallback": {
+          "type": "boolean",
+          "default": true,
+          "description": "Bascule automatiquement sur DeepSeek V4 Flash si le quota du modèle demandé est épuisé (402)."
+        },
+        "agentrouter.autoCheckInOnStartup": {
+          "type": "boolean",
+          "default": true,
+          "description": "Effectue automatiquement le check-in quotidien (+25 $) au démarrage de l'éditeur."
+        }
+      }
+    }
+  },
+  "scripts": {
+    "vscode:prepublish": "npm run build",
+    "build": "esbuild src/extension.ts --bundle --outfile=dist/extension.js --external:vscode --format=cjs --platform=node --target=node20 --minify",
+    "watch": "esbuild src/extension.ts --bundle --outfile=dist/extension.js --external:vscode --format=cjs --platform=node --target=node20 --watch",
+    "typecheck": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "@types/node": "^24.10.0",
+    "@types/vscode": "^1.93.0",
+    "esbuild": "^0.25.0",
+    "typescript": "^5.8.2"
+  }
+}
