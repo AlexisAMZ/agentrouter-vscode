@@ -173,13 +173,17 @@ export async function activate(context: vscode.ExtensionContext) {
     }).catch(() => {});
   }
 
-  // Vérification et initialisation de la clé API
-  let existingKey = await context.secrets.get(SECRET_KEY_NAME);
+  // Aucune clé n'est fournie avec l'extension : chacun enregistre la sienne
+  const existingKey = await context.secrets.get(SECRET_KEY_NAME);
   if (!existingKey) {
-    const defaultKey = "sk-tqLmezrjKIkg9Z9GPbAY8up7XY3GoNIKJZwkfrxSuMc3t6up";
-    await context.secrets.store(SECRET_KEY_NAME, defaultKey);
-    existingKey = defaultKey;
-    statusBar.updateStatus("idle");
+    const addKeyLabel = "Ajouter ma clé";
+    vscode.window
+      .showInformationMessage("AgentRouter : ajoute ta clé API pour commencer.", addKeyLabel)
+      .then((choice) => {
+        if (choice === addKeyLabel) {
+          void vscode.commands.executeCommand("agentrouter.setApiKey");
+        }
+      });
   }
 }
 
